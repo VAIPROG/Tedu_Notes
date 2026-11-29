@@ -1,4 +1,5 @@
 import entries from "../src/notes.generated.json";
+import { collections, downloadView, exportsList, formats, subscriptionPath } from "../src/subscriptions";
 import { cp } from "node:fs/promises";
 await cp("generated", "dist", { recursive: true });
 const shell = await Bun.file("dist/index.html").text();
@@ -43,7 +44,6 @@ for (const lang of ["ru", "en"]) {
 		["note/", "notes", "Конспекты"],
 		["note-legacy/", "notes", "Конспекты"],
 		["jotting/", "blog", "Дев-блог"],
-		["subscriptions/", "subscriptions", "Подписка"],
 		["preface/", "preface", "Предисловие"],
 		["about/", "about", "О проекте"]
 	]) {
@@ -64,6 +64,81 @@ for (const lang of ["ru", "en"]) {
 						'note/">Архив</a>'
 					: "";
 		await page(prefix + path, screen, content, "", lang, title + " · TEDU Notes");
+	}
+}
+const escape = Bun.escapeHTML;
+const linkList = (items: { href: string; title: string }[]) =>
+	"<ul>" +
+	items
+		.map(item => '<li><a href="' + escape(item.href) + '">' + escape(item.title) + "</a></li>")
+		.join("") +
+	"</ul>";
+
+for (const lang of ["ru", "en"]) {
+	const prefix = lang === "en" ? "en/" : "";
+	const index = subscriptionPath(prefix);
+	await page(
+		index,
+		"subscriptions",
+		"<h1>Подписка</h1>" +
+			linkList([
+				...collections.map(stream => ({
+					href: subscriptionPath(prefix, stream.id),
+					title: stream.title
+				})),
+				...exportsList.map(file => ({
+					href: subscriptionPath(prefix, "exports", file.id),
+					title: file.name
+				}))
+			]),
+		"",
+		lang,
+		"Подписка · TEDU Notes"
+	);
+	for (const stream of collections) {
+		const route = subscriptionPath(prefix, stream.id);
+		await page(
+			route,
+			"subscriptions:" + stream.id,
+			"<h1>" +
+				escape(stream.title) +
+				"</h1>" +
+				linkList(
+					formats.map(format => ({
+						href: subscriptionPath(prefix, stream.id, format.id),
+						title: format.name
+					}))
+				),
+			"",
+			lang,
+			stream.title + " · Подписка · TEDU Notes"
+		);
+	}
+	for (const [stream, items] of [
+		...collections.map(stream => [stream.id, formats] as const),
+		["exports", exportsList] as const
+	]) {
+		for (const file of items) {
+			const item = downloadView(stream, file.id);
+			if (!item || !(await Bun.file("dist/" + item.path).exists()))
+				throw Error("Missing subscription file: " + file.id);
+			await page(
+				subscriptionPath(prefix, stream, file.id),
+				"subscriptions:" + stream + ":" + file.id,
+				"<h1>" +
+					escape(item.name) +
+					"</h1><p>" +
+					escape(item.detail) +
+					"</p>" +
+					linkList([
+						{ href: item.path, title: "Открыть файл" },
+						{ href: index, title: "Подписка" }
+					]),
+				"",
+				lang,
+				item.name + " · Подписка · TEDU Notes"
+			);
+		}
 	}
 }
 await page("en/", "home", "", "", "en");

@@ -12,7 +12,7 @@ import Github from "./GithubIcon.vue";
 const entries = archive.filter(note => note.lang === document.documentElement.lang);
 const locale = document.documentElement.lang === "en" ? "en/" : "";
 const routeFor = (section: string) =>
-	section === "preface" || section === "about" ? locale + section + "/" : "#" + section;
+	["preface", "about", "subscriptions"].includes(section) ? locale + section + "/" : "#" + section;
 const prefaces = entries.filter(entry => entry.collection === "preface");
 const github = "https://github.com/VAIPROG/Tedu_Notes";
 const inlinePreview = import.meta.env.MODE === "inline";
@@ -53,6 +53,7 @@ const showHome = computed(() => ["home", "notes"].includes(screen.value));
 function isActive(section) {
 	return (
 		screen.value === section ||
+		(section === "subscriptions" && screen.value.startsWith("subscriptions:")) ||
 		(section === "preface" && currentNote.value?.collection === "preface") ||
 		(currentNote.value && section === (currentNote.value.category === "dev" ? "blog" : "notes"))
 	);
@@ -77,9 +78,12 @@ const searchDialog = ref(null);
 const searchInput = ref(null);
 const query = ref("");
 const normalize = text => text.toLocaleLowerCase("ru").replaceAll("ё", "е");
-const tags = [...new Set(entries.flatMap(note => note.tags))];
+const searchLimit = 8;
+const visibleSearchCount = ref(searchLimit);
 const results = computed(() => {
-	const terms = normalize(query.value.trim()).split(/\s+/).filter(Boolean);
+	const normalized = normalize(query.value.trim());
+	if (!normalized) return [];
+	const terms = normalized.startsWith("#") ? [normalized] : normalized.split(/\s+/);
 	return entries
 		.map(note => {
 			const fields = [
@@ -120,7 +124,13 @@ function searchKey(event) {
 	}
 	if (["ArrowDown", "ArrowUp"].includes(event.key)) {
 		event.preventDefault();
-		links[(at + (event.key === "ArrowDown" ? 1 : -1) + links.length) % links.length].focus();
+		const next =
+			at < 0
+				? event.key === "ArrowDown"
+					? 0
+					: links.length - 1
+				: (at + (event.key === "ArrowDown" ? 1 : -1) + links.length) % links.length;
+		links[next].focus();
 	}
 }
 const months = ["янв", "фев", "мар", "апр", "май", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"];
@@ -132,6 +142,7 @@ function formatDate(date) {
 function openSearch() {
 	if (searchDialog.value.open) return;
 	query.value = "";
+	visibleSearchCount.value = searchLimit;
 	searchDialog.value.showModal();
 	searchInput.value.focus();
 }
@@ -156,7 +167,7 @@ function syncScreen() {
 }
 
 function navigate(event, target) {
-	if (target === "preface" || target === "about") return;
+	if (["preface", "about", "subscriptions"].includes(target)) return;
 	if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
 	event.preventDefault();
 	if (!inlinePreview && location.hash !== "#" + target) history.pushState(null, "", "#" + target);
@@ -330,12 +341,22 @@ onUnmounted(() => {
 		@navigate="navigate" />
 	<JournalPage
 		v-else-if="screen === 'blog'"
+		:locale="locale"
 		:entries="journal"
 		:format-date="formatDate"
 		@navigate="navigate" />
-	<SubscriptionPage v-else-if="screen === 'subscriptions'" />
+	<SubscriptionPage
+		v-else-if="screen === 'subscriptions' || screen.startsWith('subscriptions:')"
+		:locale="locale"
+		:collection-id="screen.split(':')[1]"
+		:item-id="screen.split(':')[2]" />
 	<PrefacePage v-else-if="screen === 'preface'" :entries="prefaces" :locale="locale" />
-	<AboutPage v-else-if="screen === 'about'" :github="github" :locale="locale" :note-count="notes.length" />
+	<AboutPage
+		v-else-if="screen === 'about'"
+		:github="github"
+		:locale="locale"
+		:note-count="notes.length"
+		:featured="featured" />
 
 	<footer class="site-footer wrap">
 		<a class="brand" :href="locale || './'">
@@ -343,9 +364,7 @@ onUnmounted(() => {
 			<span>TEDU<span class="brand-secondary"> Notes</span></span>
 		</a>
 		<div class="footer-links">
-			<a href="#subscriptions" @click="navigate($event, 'subscriptions')"
-				><Rss :size="16" /> Подписка</a
-			>
+			<a :href="routeFor('subscriptions')"><Rss :size="16" /> Подписка</a>
 			<a :href="github + '/discussions'"><MessageCircle :size="16" /> Обсуждения</a>
 		</div>
 	</footer>
@@ -372,27 +391,35 @@ onUnmounted(() => {
 				<input
 					ref="searchInput"
 					v-model="query"
+					@input="visibleSearchCount = searchLimit"
 					type="search"
 					aria-label="Поисковый запрос"
 					placeholder="Например, RSA или C++" />
 			</div>
-			<div class="tag-palette" v-if="!query">
-				<button v-for="tag in tags" :key="tag" @click="tagSearch(tag)">#{{ tag }}</button>
-			</div>
-			<p class="meta" role="status" v-if="query">Найдено записей: {{ results.length }}</p>
-			<p v-if="!results.length" class="no-results" role="status">
-				Ничего не нашлось. Попробуй другое слово.
-			</p>
-			<ul v-else class="search-results" aria-label="Результаты">
-				<li v-for="note in results" :key="note.id">
-					<a :href="'#note-' + note.id" @click="navigate($event, 'note-' + note.id)">
-						<component :is="categoryById[note.category].icon" :size="18" />
-						<span
-							>{{ note.title }}<small>{{ categoryById[note.category].title }}</small></span
-						>
-					</a>
-				</li>
-			</ul>
+			<template v-if="query.trim()">
+				<p v-if="!results.length" class="no-results" role="status">
+					Ничего не нашлось. Попробуй другой запрос.
+				</p>
+				<template v-else>
+					<ul class="search-results" aria-label="Результаты">
+						<li v-for="note in results.slice(0, visibleSearchCount)" :key="note.id">
+							<a :href="note.route">
+								<span
+									>{{ note.title
+									}}<small>{{ categoryById[note.category].title }}</small></span
+								>
+							</a>
+						</li>
+					</ul>
+					<button
+						v-if="results.length > visibleSearchCount"
+						class="secondary-button"
+						type="button"
+						@click="visibleSearchCount += searchLimit">
+						Показать ещё
+					</button>
+				</template>
+			</template>
 		</div>
 	</dialog>
 </template>

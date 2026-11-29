@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Rss } from "@lucide/vue";
 
-defineProps({ entries: Array, formatDate: Function });
+defineProps({ locale: String, entries: Array, formatDate: Function });
 const emit = defineEmits(["navigate"]);
 </script>
 
@@ -12,12 +12,7 @@ const emit = defineEmits(["navigate"]);
 			<p class="page-deck">
 				Записи о том, как появился сайт, что меняется в конспектах и как устроена их сборка.
 			</p>
-			<a
-				class="secondary-button"
-				href="#subscriptions"
-				@click="emit('navigate', $event, 'subscriptions')"
-				><Rss :size="16" /> Подписаться</a
-			>
+			<a class="secondary-button" :href="locale + 'subscriptions/dev/'"><Rss :size="16" /> Подписаться</a>
 		</header>
 		<div class="index">
 			<a

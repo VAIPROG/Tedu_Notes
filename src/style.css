@@ -646,3 +646,44 @@ body:has(dialog[open]) {
 	.featured-grid {grid-template-columns:1fr}
 	.featured-grid a + a {border-left:0;padding-left:0}
 }
+
+.project-hero {display:grid;grid-template-columns:minmax(0,1.28fr) minmax(0,1fr);border-block:1px solid var(--rule)}
+.project-intro {padding:clamp(1.6rem,5vw,4.5rem) 2rem clamp(1.6rem,5vw,4.5rem) 0}
+.project-intro .page-title {margin:1rem 0;line-height:.96;font-size:clamp(2.75rem,7.2vw,6.75rem);overflow-wrap:anywhere}
+.project-intro .page-deck {margin:0 0 1.5rem}
+.project-cover {display:grid;grid-template-rows:1fr auto;justify-items:center;border-left:1px solid var(--rule);background:repeating-linear-gradient(0deg,transparent 0 31px,#191919 31px 32px),repeating-linear-gradient(90deg,transparent 0 31px,#191919 31px 32px)}
+.project-cover img {width:min(66%,256px);align-self:center;mix-blend-mode:screen}
+.project-cover div {display:flex;align-items:baseline;justify-content:space-between;gap:1rem;padding:1rem;background:#000;border-top:1px solid var(--rule);width:100%}
+.project-cover strong {font-size:2rem;font-weight:600;line-height:1}
+.project-section {padding-block:clamp(2rem,5vw,4rem);border-bottom:1px solid var(--rule)}
+.project-section-head,.project-contribute {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1.4rem;align-items:start}
+.project-section-head p,.project-reading p,.project-contribute p {margin:0;line-height:1.6}
+.project-section-head p,.project-reading p {color:var(--muted)}
+.project-featured {margin-top:1.6rem}
+.project-featured .link-underlined {font-size:.83rem;margin-top:auto}
+.project-reading {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.5rem;margin-top:2rem}
+.project-reading h3 {margin:0 0 .65rem;font-size:1.12rem}
+.project-reading a {display:inline-block;margin-top:.6rem}
+.project-contribute {background:#f6f6f6;color:#090909;padding:clamp(1.25rem,4vw,2.75rem);margin-top:clamp(2rem,5vw,4rem)}
+.project-contribute h2 {margin:.4rem 0 0}
+.project-contribute .actions {margin-top:1rem}
+.project-contribute .primary-button {background:#090909;color:#fff;border-color:#090909}
+.project-contribute .secondary-button {background:transparent;color:#090909;border-color:#090909}
+.project-contribute a:focus-visible {outline-color:#090909}
+.subscription-breadcrumb {display:flex;gap:1rem;margin-bottom:1rem}
+.subscription-header .page-title {margin:0}
+.subscription-list,.subscription-detail {margin-top:2rem}
+.subscription-list h2 {margin-bottom:1rem}
+.subscription-row {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:1rem;padding:1rem 0;border-top:1px solid var(--rule)}
+.subscription-row:last-child {border-bottom:1px solid var(--rule)}
+.subscription-row span {color:var(--muted)}
+.subscription-row:hover strong {text-decoration:underline}
+.subscription-address {display:grid;gap:.5rem;margin:1rem 0;width:min(100%,44rem)}
+.subscription-address input {width:100%;padding:.8rem;background:#0c0c0c;color:inherit;border:1px solid var(--rule);border-radius:0}
+@media(max-width:720px) {
+	.project-hero,.project-section-head,.project-reading,.project-contribute {grid-template-columns:1fr}
+	.project-intro {padding-right:0}
+	.project-cover {border-left:0;border-top:1px solid var(--rule)}
+	.project-cover img {width:120px;padding-block:1rem}
+	.subscription-row {grid-template-columns:1fr;gap:.3rem}
+}

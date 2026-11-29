@@ -1,172 +1,109 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import { Copy, Download } from "@lucide/vue";
-import feeds from "./feeds.generated.json";
+import {
+	collections,
+	collectionView,
+	downloadView,
+	exportsList,
+	formats,
+	subscriptionPath
+} from "./subscriptions";
 
-const collections = [
-	{ id: "all", title: "Все записи" },
-	{ id: "notes", title: "Конспекты" },
-	{ id: "dev", title: "Дев-блог" }
-];
-const formats = [
-	{ name: "RSS 1.0 / RDF", detail: "RDF-версия ленты для совместимых клиентов.", suffix: "rss1.rdf" },
-	{ name: "h-feed", detail: "HTML-лента с микроформатами h-entry.", suffix: "h-feed.html" },
-	{ name: "RSS 2.0", detail: "Лента для Feedly, NetNewsWire и других читалок.", suffix: "rss.xml" },
-	{
-		name: "Atom 1.0",
-		detail: "XML-лента с отдельными полями для публикации и обновления.",
-		suffix: "atom.xml"
-	},
-	{ name: "JSON Feed 1.1", detail: "Лента для читалок и скриптов, работающих с JSON.", suffix: "feed.json" }
-];
-const downloads = [
-	{ name: "llms.txt", detail: "Указатель материалов для ИИ-агентов.", path: "llms.txt" },
-	{
-		name: "llms-full.txt",
-		detail: "Все материалы с источниками в одном файле.",
-		path: "llms-full.txt"
-	},
-	{ name: "JSONL", detail: "Один материал с тегами и Markdown на строку.", path: "agents/entries.jsonl" },
-	{
-		name: "OPML 2.0",
-		detail: "Импорт сразу нескольких лент в читалку.",
-		path: "subscriptions/tedu-notes.opml"
-	},
-	{
-		name: "JSON-индекс",
-		detail: "Заголовки, даты, теги и ссылки одним файлом.",
-		path: "subscriptions/index.json"
-	},
-	{
-		name: "XML Sitemap",
-		detail: "Список адресов опубликованных материалов для поисковиков.",
-		path: "subscriptions/sitemap.xml"
-	}
-];
-const collection = ref("all");
-const selected = ref(null);
-const copyStatus = ref("");
-const source = ref(null);
-const feedByPath = Object.fromEntries(feeds.map(feed => [feed.path, feed]));
-const currentFormats = computed(() =>
-	formats.map(format => ({
-		...format,
-		path: "subscriptions/" + collection.value + "/" + format.suffix
-	}))
-);
-const active = ref({ content: "" });
-async function select(path: string) {
-	selected.value = selected.value === path ? null : path;
-	copyStatus.value = "";
-	if (selected.value !== path) return;
-	active.value = { content: "Загрузка…" };
+const props = defineProps<{ locale: string; collectionId?: string; itemId?: string }>();
+const collection = computed(() => collectionView(props.collectionId ?? ""));
+const item = computed(() => downloadView(props.collectionId ?? "", props.itemId ?? ""));
+const clipboard = ref("");
+const urlField = ref<HTMLInputElement>();
+const url = computed(() => (item.value ? new URL(item.value.path, document.baseURI).href : ""));
+const index = computed(() => subscriptionPath(props.locale));
+
+async function copyLink() {
 	try {
-		const response = await fetch(new URL(path, document.baseURI));
-		if (!response.ok) throw Error();
-		const content = await response.text();
-		if (selected.value === path) active.value = { content };
+		await navigator.clipboard.writeText(url.value);
+		clipboard.value = "Адрес скопирован";
 	} catch {
-		if (selected.value === path) active.value = { content: "Не удалось загрузить ленту" };
+		urlField.value?.focus();
+		urlField.value?.select();
+		clipboard.value = "Адрес выделен";
 	}
-}
-function changeCollection(id) {
-	collection.value = id;
-	selected.value = null;
-}
-async function copy() {
-	try {
-		await navigator.clipboard.writeText(active.value.content);
-		copyStatus.value = "Скопировано";
-	} catch {
-		const field = Array.isArray(source.value) ? source.value[0] : source.value;
-		field?.select();
-		copyStatus.value = "Текст выделен";
-	}
-}
-function downloadHref(path) {
-	return new URL(path, document.baseURI).href;
 }
 </script>
 
 <template>
 	<main id="main" class="wrap section-page subscriptions-page">
-		<header class="page-head">
-			<h1 class="page-title">Подписка</h1>
+		<nav v-if="collection || item" class="meta subscription-breadcrumb" aria-label="Путь к подписке">
+			<a :href="index" class="link-underlined">Подписка</a>
+			<a
+				v-if="item && collection"
+				:href="subscriptionPath(locale, collection.id)"
+				class="link-underlined"
+				>{{ collection.title }}</a
+			>
+		</nav>
+		<header class="editorial-header subscription-header">
+			<h1 class="page-title">{{ item?.name || collection?.title || "Подписка" }}</h1>
 			<p class="page-deck">
-				Выбери, какие записи читать, и формат для своей читалки. Здесь можно открыть и скачать ленты.
+				{{ item?.detail || collection?.detail || "Выбери поток и формат для своей читалки." }}
 			</p>
 		</header>
 
-		<section aria-labelledby="feeds-heading">
-			<div class="section-bar">
-				<h2 id="feeds-heading" class="section-title">Ленты</h2>
-				<div class="filters" role="group" aria-label="Раздел ленты">
-					<button
-						v-for="item in collections"
-						:key="item.id"
-						:aria-pressed="collection === item.id"
-						@click="changeCollection(item.id)">
-						{{ item.title }}
-					</button>
-				</div>
+		<section v-if="item" class="subscription-detail" aria-labelledby="address-title">
+			<h2 id="address-title" class="section-title">{{ collection ? "Адрес ленты" : "Адрес файла" }}</h2>
+			<label class="subscription-address">
+				<span class="meta">{{ collection ? "Ссылка для читалки" : "Прямая ссылка" }}</span>
+				<input ref="urlField" class="label-mono" :value="url" readonly @focus="urlField?.select()" />
+			</label>
+			<div class="actions">
+				<button type="button" class="primary-button" @click="copyLink">
+					<Copy :size="16" /> Копировать адрес
+				</button>
+				<a class="secondary-button" :href="url"><span>Открыть файл</span></a>
+				<a class="secondary-button" :href="url" :download="item.path.split('/').at(-1)"
+					><Download :size="16" /> Скачать</a
+				>
 			</div>
-			<div class="format-list">
-				<div v-for="format in currentFormats" :key="format.path">
-					<div class="format-row">
-						<div>
-							<h3>{{ format.name }}</h3>
-							<p>{{ format.detail }}</p>
-						</div>
-						<div class="actions">
-							<button
-								class="secondary-button"
-								:aria-expanded="selected === format.path"
-								@click="select(format.path)">
-								Исходник
-							</button>
-							<a
-								class="icon-button"
-								:aria-label="'Скачать ' + format.name"
-								:href="downloadHref(format.path)"
-								:download="format.suffix"
-								><Download :size="17"
-							/></a>
-						</div>
-					</div>
-					<div v-if="selected === format.path" class="feed-source">
-						<div>
-							<button class="secondary-button" @click="copy">
-								<Copy :size="15" /> {{ copyStatus || "Копировать содержимое" }}
-							</button>
-						</div>
-						<textarea
-							ref="source"
-							:value="active.content"
-							:aria-label="format.name + ', исходный текст'"
-							readonly
-							rows="9"></textarea>
-					</div>
-				</div>
-			</div>
+			<p v-if="clipboard" role="status" class="meta">{{ clipboard }}</p>
+			<p v-if="collection" class="meta">
+				Скопируй адрес, затем вставь его в поле добавления ленты в читалке.
+			</p>
 		</section>
 
-		<section class="other-formats" aria-labelledby="exports-heading">
-			<div class="section-bar"><h2 id="exports-heading" class="section-title">Импорт и данные</h2></div>
-			<div class="format-list">
-				<div v-for="format in downloads" :key="format.path" class="format-row">
-					<div>
-						<h3>{{ format.name }}</h3>
-						<p>{{ format.detail }}</p>
-					</div>
-					<a
-						class="icon-button"
-						:aria-label="'Скачать ' + format.name"
-						:href="downloadHref(format.path)"
-						:download="format.path.split('/').at(-1)"
-						><Download :size="17"
-					/></a>
-				</div>
-			</div>
+		<section v-else-if="collection" class="subscription-list" aria-labelledby="formats-title">
+			<h2 id="formats-title" class="section-title">Форматы</h2>
+			<a
+				v-for="format in formats"
+				:key="format.id"
+				class="subscription-row"
+				:href="subscriptionPath(locale, collection.id, format.id)">
+				<strong>{{ format.name }}</strong
+				><span>{{ format.detail }}</span>
+			</a>
 		</section>
+
+		<template v-else>
+			<section class="subscription-list" aria-labelledby="streams-title">
+				<h2 id="streams-title" class="section-title">Ленты</h2>
+				<a
+					v-for="stream in collections"
+					:key="stream.id"
+					class="subscription-row"
+					:href="subscriptionPath(locale, stream.id)">
+					<strong>{{ stream.title }}</strong
+					><span>{{ stream.detail }}</span>
+				</a>
+			</section>
+			<section class="subscription-list" aria-labelledby="export-title">
+				<h2 id="export-title" class="section-title">Экспорт и данные</h2>
+				<a
+					v-for="file in exportsList"
+					:key="file.id"
+					class="subscription-row"
+					:href="subscriptionPath(locale, 'exports', file.id)">
+					<strong>{{ file.name }}</strong
+					><span>{{ file.detail }}</span>
+				</a>
+			</section>
+		</template>
 	</main>
 </template>
