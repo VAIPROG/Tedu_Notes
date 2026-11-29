@@ -606,3 +606,8 @@ body:has(dialog[open]) {
 .about-page .page-head > .link-underlined {
   display: inline-block;
 }
+.reader-body { overflow-wrap: anywhere; }
+.reader-body img, .reader-body svg { max-width: 100%; height: auto; }
+.reader-body table, .reader-body math[display="block"] { display: block; max-width: 100%; overflow-x: auto; }
+.reader-page h1, .reader-page .page-deck, .toc a { overflow-wrap: anywhere; }
+.prose { max-width: 100%; overflow-x: auto; }

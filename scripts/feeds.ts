@@ -187,7 +187,7 @@ ${topic.entries.map(n => `<item rdf:about="${xml(n.url)}"><title>${xml(n.title)}
 	);
 }
 const agentIndex =
-	"# TEDU Notes\n\n> Конспекты по программированию. В подборку входят опубликованные материалы прототипа.\n\n## Записи\n\n" +
+	"# TEDU Notes\n\n> Конспекты по программированию. Материалы доступны в Markdown по постоянным адресам.\n\n## Записи\n\n" +
 	entries
 		.map(n => `- [${n.title}](${loc("markdown/" + n.route + "index.md")}): ${n.description}`)
 		.join("\n");

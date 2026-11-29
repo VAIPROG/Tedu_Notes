@@ -10,7 +10,7 @@
   "scripts": {
     "dev": "bun run watch",
     "watch": "bun scripts/content.ts && bun scripts/feeds.ts && bun --bun vite --host 0.0.0.0",
-    "build": "bun scripts/content.ts && bun scripts/feeds.ts && bun --bun vite build && bun scripts/pages.ts",
+    "build": "bun scripts/content.ts && bun scripts/feeds.ts && bun --bun vite build && bun scripts/pages.ts && bun scripts/verify.ts",
     "preview": "bun scripts/serve.ts"
   },
   "dependencies": {
