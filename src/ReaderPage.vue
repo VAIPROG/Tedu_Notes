@@ -39,11 +39,31 @@ function jump(id) {
 	<main id="main" class="wrap reader-page">
 		<nav class="breadcrumbs meta" aria-label="Расположение записи">
 			<a
-				:href="note.category === 'dev' ? '#blog' : '#notes'"
-				@click="emit('navigate', $event, note.category === 'dev' ? 'blog' : 'notes')">
-				{{ note.category === "dev" ? "Дев-блог" : "Конспекты" }}
+				:href="
+					note.collection === 'preface'
+						? note.lang === 'en'
+							? 'en/preface/'
+							: 'preface/'
+						: note.category === 'dev'
+							? '#blog'
+							: '#notes'
+				"
+				@click="
+					emit(
+						'navigate',
+						$event,
+						note.collection === 'preface' ? 'preface' : note.category === 'dev' ? 'blog' : 'notes'
+					)
+				">
+				{{
+					note.collection === "preface"
+						? "Предисловие"
+						: note.category === "dev"
+							? "Дев-блог"
+							: "Конспекты"
+				}}
 			</a>
-			<template v-if="note.category !== 'dev'"
+			<template v-if="note.collection === 'note'"
 				><ChevronRight :size="13" /><span>{{ category }}</span></template
 			>
 		</nav>

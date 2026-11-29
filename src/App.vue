@@ -3,20 +3,46 @@ import { computed, nextTick, onMounted, onUnmounted, ref } from "vue";
 import { Binary, CodeXml, KeyRound, MessageCircle, Menu, Rss, Search, X } from "@lucide/vue";
 import archive from "./notes.generated.json";
 import ReaderPage from "./ReaderPage.vue";
+import PrefacePage from "./PrefacePage.vue";
 import AboutPage from "./AboutPage.vue";
 import JournalPage from "./JournalPage.vue";
 import SubscriptionPage from "./SubscriptionPage.vue";
 import Github from "./GithubIcon.vue";
 
 const entries = archive.filter(note => note.lang === document.documentElement.lang);
+const locale = document.documentElement.lang === "en" ? "en/" : "";
+const routeFor = (section: string) =>
+	section === "preface" || section === "about" ? locale + section + "/" : "#" + section;
+const prefaces = entries.filter(entry => entry.collection === "preface");
 const github = "https://github.com/VAIPROG/Tedu_Notes";
 const inlinePreview = import.meta.env.MODE === "inline";
 const notes = entries.filter(entry => entry.collection === "note");
+const featured = [
+	{
+		route: "note/t_generation/algo/2025/parallel_b/251025/",
+		title: "Кратчайшие пути",
+		description: "Как выбрать алгоритм под веса рёбер. От BFS до Дейкстры и Беллмана–Форда."
+	},
+	{
+		route: locale + "note/cpp_by_vai/what_is_cpp/",
+		title: "Первые шаги в C++",
+		description: "Как устроен язык и что стоит понять перед первой программой."
+	},
+	{
+		route: "note/learning_with_vai/rsa-cryptography/",
+		title: "Как работает RSA",
+		description: "Открытый и закрытый ключи, арифметика по модулю и пример вычислений."
+	}
+].flatMap(selection => {
+	const note = notes.find(note => note.route === selection.route);
+	return note ? [{ ...note, ...(locale ? {} : selection) }] : [];
+});
 const journal = entries.filter(entry => entry.category === "dev");
 const navigation = [
 	{ id: "notes", label: "Конспекты" },
 	{ id: "blog", label: "Дев-блог" },
 	{ id: "subscriptions", label: "Подписка" },
+	{ id: "preface", label: "Предисловие" },
 	{ id: "about", label: "О проекте" }
 ];
 const pageStart = ref(null);
@@ -27,6 +53,7 @@ const showHome = computed(() => ["home", "notes"].includes(screen.value));
 function isActive(section) {
 	return (
 		screen.value === section ||
+		(section === "preface" && currentNote.value?.collection === "preface") ||
 		(currentNote.value && section === (currentNote.value.category === "dev" ? "blog" : "notes"))
 	);
 }
@@ -129,6 +156,7 @@ function syncScreen() {
 }
 
 function navigate(event, target) {
+	if (target === "preface" || target === "about") return;
 	if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
 	event.preventDefault();
 	if (!inlinePreview && location.hash !== "#" + target) history.pushState(null, "", "#" + target);
@@ -163,7 +191,7 @@ onUnmounted(() => {
 	<a class="skip-link" href="#main">К содержанию</a>
 	<header class="site-header">
 		<div class="header-inner wrap">
-			<a class="brand" href="#top" @click="navigate($event, 'home')" aria-label="TEDU Notes, главная">
+			<a class="brand" :href="locale || './'" aria-label="TEDU Notes, главная">
 				<img src="../public/mark.svg" width="36" height="36" alt="" />
 				<span>TEDU<span class="brand-secondary"> Notes</span></span>
 			</a>
@@ -171,7 +199,7 @@ onUnmounted(() => {
 				<a
 					v-for="item in navigation"
 					:key="item.id"
-					:href="'#' + item.id"
+					:href="routeFor(item.id)"
 					:aria-current="isActive(item.id) ? 'page' : undefined"
 					@click="navigate($event, item.id)"
 					>{{ item.label }}</a
@@ -200,7 +228,7 @@ onUnmounted(() => {
 							class="menu-item"
 							v-for="item in navigation"
 							:key="item.id"
-							:href="'#' + item.id"
+							:href="routeFor(item.id)"
 							:aria-current="isActive(item.id) ? 'page' : undefined"
 							@click="navigate($event, item.id)"
 							>{{ item.label }}</a
@@ -213,13 +241,37 @@ onUnmounted(() => {
 	</header>
 
 	<main v-if="showHome" id="main">
-		<section class="masthead wrap" aria-labelledby="home-title">
-			<div class="wordmark">
-				<img src="../public/mark.svg" alt="" />
-				<h1 id="home-title" class="display">TEDU Notes</h1>
-			</div>
-			<p>Конспекты Вадима Христенко по алгоритмам, C++ и криптографии.</p>
-		</section>
+		<template v-if="screen === 'home'">
+			<section class="landing-hero wrap" aria-labelledby="home-title">
+				<div class="landing-copy">
+					<p class="label-mono meta">Открытый архив по программированию</p>
+					<h1 id="home-title" class="display">TEDU Notes</h1>
+					<p class="page-deck">
+						Конспекты Вадима Христенко. Алгоритмы, C++ и криптография с примерами, которые можно
+						разобрать самостоятельно.
+					</p>
+					<div class="actions">
+						<a class="primary-button" :href="locale + 'note/'" @click="navigate($event, 'notes')"
+							>Читать конспекты</a
+						>
+						<a class="secondary-button" :href="locale + 'preface/'">Предисловие</a>
+					</div>
+				</div>
+				<div class="landing-art" aria-hidden="true">
+					<img src="../public/mark.svg" alt="" />
+				</div>
+			</section>
+			<section v-if="featured.length" class="wrap landing-featured" aria-labelledby="featured-title">
+				<h2 id="featured-title" class="section-title">С чего начать</h2>
+				<div class="featured-grid">
+					<a v-for="note in featured" :key="note.id" :href="note.route">
+						<span class="meta label-mono">{{ categoryById[note.category].title }}</span>
+						<h3>{{ note.title }}</h3>
+						<p>{{ note.description }}</p>
+					</a>
+				</div>
+			</section>
+		</template>
 
 		<section id="notes" class="notes-section wrap" aria-labelledby="notes-title">
 			<div class="section-bar">
@@ -251,8 +303,8 @@ onUnmounted(() => {
 					<span class="index-topic">{{ categoryById[note.category].title }}</span>
 				</a>
 			</div>
-			<div v-if="filter === 'all'" class="index-footer actions">
-				<a class="link-underlined" href="https://tedu-notes.ru/note/">Полный архив</a>
+			<div v-if="screen === 'home' && filter === 'all'" class="index-footer actions">
+				<a class="link-underlined" :href="locale + 'note/'">Полный архив</a>
 			</div>
 		</section>
 
@@ -282,10 +334,11 @@ onUnmounted(() => {
 		:format-date="formatDate"
 		@navigate="navigate" />
 	<SubscriptionPage v-else-if="screen === 'subscriptions'" />
-	<AboutPage v-else-if="screen === 'about'" :github="github" />
+	<PrefacePage v-else-if="screen === 'preface'" :entries="prefaces" :locale="locale" />
+	<AboutPage v-else-if="screen === 'about'" :github="github" :locale="locale" :note-count="notes.length" />
 
 	<footer class="site-footer wrap">
-		<a class="brand" href="#top" @click="navigate($event, 'home')">
+		<a class="brand" :href="locale || './'">
 			<img src="../public/mark.svg" width="30" height="30" alt="" />
 			<span>TEDU<span class="brand-secondary"> Notes</span></span>
 		</a>

@@ -611,3 +611,38 @@ body:has(dialog[open]) {
 .reader-body table, .reader-body math[display="block"] { display: block; max-width: 100%; overflow-x: auto; }
 .reader-page h1, .reader-page .page-deck, .toc a { overflow-wrap: anywhere; }
 .prose { max-width: 100%; overflow-x: auto; }
+
+/* Landing, project and preface */
+.landing-hero {display:grid;grid-template-columns:minmax(0,1.42fr) minmax(0,1fr);min-height:460px;border-bottom:1px solid var(--rule);align-items:stretch}
+.landing-copy {display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:1.45rem;padding:3.5rem 2rem 3.5rem 0}
+.landing-copy h1 {margin:0;font-size:clamp(3.4rem,8.1vw,7rem);letter-spacing:-.065em;line-height:.96}
+.landing-copy p {margin:0}
+.landing-art {display:grid;place-items:center;border-left:1px solid var(--rule);background:repeating-linear-gradient(0deg,transparent 0 35px,#181818 35px 36px),repeating-linear-gradient(90deg,transparent 0 35px,#181818 35px 36px);background-position:center}
+.landing-art img {width:min(74%,320px);height:auto;mix-blend-mode:screen}
+.landing-featured {padding-block:2rem 3.6rem}
+.featured-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(225px,100%),1fr));border-top:1px solid var(--rule);margin-top:1rem}
+.featured-grid a {display:flex;flex-direction:column;gap:.65rem;padding:1.3rem 1.2rem 1.3rem 0;border-bottom:1px solid var(--rule);min-width:0}
+.featured-grid a + a {padding-left:1.2rem;border-left:1px solid var(--rule)}
+.featured-grid h3,.featured-grid p {margin:0;overflow-wrap:anywhere}
+.featured-grid h3 {font-size:1.33rem;line-height:1.15}
+.featured-grid p {color:var(--muted);font-size:.9rem;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.featured-grid a:hover h3 {text-decoration:underline;text-underline-offset:.2em}
+.editorial-header {display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:2rem;align-items:end;padding:1rem 0 2.75rem;border-bottom:1px solid var(--rule)}
+.editorial-header .page-title {line-height:.98;margin:.6rem 0 0;overflow-wrap:anywhere}
+.editorial-header .page-deck {margin:0}
+.about-ledger section {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.8fr);gap:1.5rem;padding:1.65rem 0;border-bottom:1px solid var(--rule)}
+.about-ledger p,.preface-letter p {margin:0 0 1rem;line-height:1.65;max-width:63ch}
+.about-resources {padding-top:1.65rem;gap:1.2rem}
+.preface-layout {display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:clamp(1.5rem,5vw,4rem);padding-top:2rem}
+.preface-letter h2,.preface-history h2 {margin-bottom:1rem}
+.preface-history ol {list-style:none;padding:0;margin:0;border-top:1px solid var(--rule)}
+.preface-history li {display:grid;gap:.4rem;padding:.8rem 0;border-bottom:1px solid var(--rule)}
+@media(max-width:720px) {
+	.landing-hero,.editorial-header,.preface-layout,.about-ledger section {grid-template-columns:1fr}
+	.landing-copy {padding:2rem 0 1.6rem;gap:1rem}
+	.landing-art {border-left:0;border-top:1px solid var(--rule);min-height:145px}
+	.landing-art img {width:135px}
+	.editorial-header,.about-ledger section {gap:.85rem}
+	.featured-grid {grid-template-columns:1fr}
+	.featured-grid a + a {border-left:0;padding-left:0}
+}

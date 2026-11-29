@@ -37,16 +37,33 @@ for (const n of entries) {
 	if (n.collection === "note")
 		await page(n.route.replace("note/", "note-legacy/"), "note-" + n.id, body, meta, n.lang, n.title);
 }
-for (const prefix of ["", "en/"])
-	for (const [path, screen] of [
-		["note/", "notes"],
-		["note-legacy/", "notes"],
-		["jotting/", "blog"],
-		["subscriptions/", "subscriptions"],
-		[
-			"preface/",
-			"note-" + entries.find(n => n.lang === (prefix ? "en" : "ru") && n.collection === "preface")?.id
-		]
-	])
-		await page(prefix + path, screen);
+for (const lang of ["ru", "en"]) {
+	const prefix = lang === "ru" ? "" : "en/";
+	for (const [path, screen, title] of [
+		["note/", "notes", "Конспекты"],
+		["note-legacy/", "notes", "Конспекты"],
+		["jotting/", "blog", "Дев-блог"],
+		["subscriptions/", "subscriptions", "Подписка"],
+		["preface/", "preface", "Предисловие"],
+		["about/", "about", "О проекте"]
+	]) {
+		const content =
+			screen === "preface"
+				? "<h1>Предисловие</h1><ul>" +
+					entries
+						.filter(note => note.lang === lang && note.collection === "preface")
+						.map(
+							note =>
+								'<li><a href="' + note.route + '">' + Bun.escapeHTML(note.title) + "</a></li>"
+						)
+						.join("") +
+					"</ul>"
+				: screen === "about"
+					? '<h1>О проекте</h1><p>TEDU Notes — открытый архив конспектов Вадима Христенко.</p><a href="' +
+						prefix +
+						'note/">Архив</a>'
+					: "";
+		await page(prefix + path, screen, content, "", lang, title + " · TEDU Notes");
+	}
+}
 await page("en/", "home", "", "", "en");
