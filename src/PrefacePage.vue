@@ -2,6 +2,7 @@
 import type archive from "./notes.generated.json";
 
 defineProps<{ entries: typeof archive; locale: string }>();
+const date = new Intl.DateTimeFormat("ru-RU", { timeZone: "Europe/Moscow", dateStyle: "short" });
 </script>
 
 <template>
@@ -31,8 +32,8 @@ defineProps<{ entries: typeof archive; locale: string }>();
 				<h2 id="preface-history" class="section-title">Из архива</h2>
 				<ol>
 					<li v-for="entry in entries" :key="entry.id">
-						<time class="label-mono meta" :datetime="entry.date">{{
-							entry.date.split("-").reverse().join(".")
+						<time class="label-mono meta" :datetime="entry.published">{{
+							date.format(new Date(entry.published))
 						}}</time>
 						<a class="link-underlined" :href="entry.route">{{ entry.title }}</a>
 					</li>
