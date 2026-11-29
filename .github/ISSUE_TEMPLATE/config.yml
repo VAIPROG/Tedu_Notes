@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Обсудить вопрос по конспекту
+    url: https://github.com/VAIPROG/Tedu_Notes/discussions
+    about: Задай вопрос или поделись другим решением.

@@ -1,0 +1,26 @@
+name: Ошибка сайта
+description: Сообщить о проблеме с сайтом или сборкой
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Где возникла проблема?
+      options:
+        - Навигация, чтение или поиск
+        - Ленты, экспорт или Markdown для агентов
+        - Комментарии
+        - Сборка или GitHub Pages
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Как повторить?
+      description: Укажи адрес, шаги, фактический и ожидаемый результат.
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Браузер и устройство или версия Bun

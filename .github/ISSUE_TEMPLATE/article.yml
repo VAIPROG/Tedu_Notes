@@ -1,0 +1,20 @@
+name: Тема для статьи
+description: Предложить конспект, задачу или запись в дев-блог
+labels: ["type: article"]
+body:
+  - type: dropdown
+    id: section
+    attributes:
+      label: Раздел
+      options:
+        - Конспекты
+        - Дев-блог
+    validations:
+      required: true
+  - type: textarea
+    id: subject
+    attributes:
+      label: Что хочет понять читатель?
+      description: Опиши задачу. Можно добавить пример или ссылку на источник.
+    validations:
+      required: true

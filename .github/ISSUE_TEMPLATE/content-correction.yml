@@ -1,0 +1,18 @@
+name: Исправление в конспекте
+description: Ошибка в формуле, коде или объяснении
+labels: ["area: content"]
+body:
+  - type: input
+    id: source
+    attributes:
+      label: Где находится ошибка?
+      description: Укажи ссылку на страницу и заголовок раздела.
+    validations:
+      required: true
+  - type: textarea
+    id: correction
+    attributes:
+      label: Что нужно исправить?
+      description: Приведи фрагмент и предложи исправление. Если код даёт неверный ответ, приложи входные данные.
+    validations:
+      required: true

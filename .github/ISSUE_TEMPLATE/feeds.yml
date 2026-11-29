@@ -1,0 +1,17 @@
+name: Формат подписки или экспорта
+description: Предложить изменение ленты или формата для чтения
+labels: ["area: feeds"]
+body:
+  - type: input
+    id: client
+    attributes:
+      label: Какой программой читаешь материалы?
+    validations:
+      required: true
+  - type: textarea
+    id: format
+    attributes:
+      label: Какой формат или поле нужно?
+      description: Приложи небольшой пример ожидаемого содержимого.
+    validations:
+      required: true
