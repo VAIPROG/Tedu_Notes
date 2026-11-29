@@ -729,3 +729,60 @@ body:has(dialog[open]) {
 	.activity-grid {gap:3px}
 }
 .subscription-detail,.subscription-address input {min-width:0}
+
+.share-dialog {
+  color: var(--ink);
+  background: #121212;
+  width: min(38rem, calc(100% - 2rem));
+  max-height: min(85dvh, 48rem);
+  padding: 0;
+  border: 1px solid #535353;
+  border-radius: 18px;
+  box-shadow: 0 24px 80px #000a;
+  overscroll-behavior: contain;
+  overflow: auto;
+}
+.share-dialog::backdrop {background: #000b;backdrop-filter: blur(5px)}
+.share-panel {padding: clamp(1rem,4vw,1.6rem)}
+.share-heading {display:flex;align-items:flex-start;justify-content:space-between;gap:1rem;margin-bottom:1.2rem}
+.share-heading h2 {margin:0;font-size:clamp(1.4rem,4vw,1.85rem);letter-spacing:-.035em}
+.share-heading p {margin:.35rem 0 0;color:var(--muted);font-size:.9rem;line-height:1.45;overflow-wrap:anywhere}
+.share-heading .icon-button {flex:none}
+.share-link {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.45rem;padding:.35rem;background:#000;border:1px solid #484848;border-radius:10px}
+.share-link input {width:100%;min-width:0;padding:.55rem;color:var(--ink);background:transparent;border:0}
+.share-link .primary-button {white-space:nowrap}
+.share-group {margin-top:1.25rem;padding-top:1rem;border-top:1px solid var(--rule)}
+.share-group h3 {margin:0 0 .65rem;font-size:.95rem}
+.share-options {display:flex;gap:.4rem;flex-wrap:wrap}
+.share-more {margin-top:.55rem}
+.share-feedback {margin:.4rem 0 0}
+.share-options a,.share-more {transition:background-color .18s ease,color .18s ease}
+.comments-heading {display:flex;justify-content:space-between;align-items:start;gap:.8rem;flex-wrap:wrap;margin-bottom:1rem}
+.comments-heading h2 {display:flex;align-items:center;gap:.5rem;margin:0}
+.comments-heading p {margin:.25rem 0 0}
+.comments-frame {min-height:10rem;min-width:0}
+.comments-state {margin:.4rem 0}
+.comments-frame iframe {display:block;width:100%;border:0}
+.article-diagram {margin:1rem 0;border:1px solid var(--rule);border-radius:10px;background:#101010}
+.diagram-image {padding:.6rem;overflow:auto;text-align:center}
+.diagram-image svg {display:block;margin-inline:auto}
+.article-diagram figcaption {display:grid;gap:.6rem;padding:.65rem;border-top:1px solid var(--rule);justify-items:start}
+.article-diagram figcaption details {width:100%;min-width:0}
+.diagram-dialog {width:min(70rem,calc(100% - 2rem))}
+.diagram-viewport {overflow:auto;max-height:62dvh;background:#101010;margin-bottom:.8rem;padding:.8rem}
+.diagram-viewport img {min-width:min(34rem,100%);width:100%;height:auto}
+.reader-body .katex {overflow-wrap:normal}
+.reader-body .katex-display {overflow:auto hidden;padding:.45rem 0}
+.math-fallback {font-family:var(--mono)}
+@media(max-width:540px) {
+  .share-dialog {width:100%;max-width:none;max-height:84dvh;margin:auto 0 0;border-radius:18px 18px 0 0}
+  .share-link {grid-template-columns:minmax(0,1fr)}
+}
+@media(prefers-reduced-motion:no-preference) {
+  .share-dialog[open] {animation:tedu-dialog-in .23s cubic-bezier(.2,.8,.25,1)}
+  .share-dialog[open]::backdrop {animation:tedu-backdrop-in .18s ease-out}
+  .share-dialog .share-options a {animation:tedu-backdrop-in .18s ease-out}
+  .article-diagram {animation:tedu-backdrop-in .24s ease-out}
+  @keyframes tedu-dialog-in {from {opacity:0;transform:translateY(12px)} to {opacity:1;transform:translateY(0)}}
+  @keyframes tedu-backdrop-in {from {opacity:0} to {opacity:1}}
+}

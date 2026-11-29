@@ -1,5 +1,5 @@
 import { rm } from "node:fs/promises";
-import katex from "katex";
+import { renderArticleMarkdown } from "./article-markdown";
 import { articleCredits, articleStats } from "./article-metadata";
 const archiveDate = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Moscow", dateStyle: "short" });
 const day = (value: string | null) => (value ? archiveDate.format(new Date(value)) : "");
@@ -49,29 +49,10 @@ for (const file of new Bun.Glob("src/content/{note,jotting,preface,information}/
 		} else segments.at(-1)!.lines.push(line);
 	}
 	function render(lines: string[]) {
-		const math: string[] = [];
-		const tokens = lines.join("\n").split(/(^\s*`{3,}[^\n]*\n[\s\S]*?^\s*`{3,}\s*$|`[^`\n]+`)/gm);
-		const text = tokens
-			.map((s, i) =>
-				i % 2
-					? s
-					: s.replace(/\$\$([\s\S]+?)\$\$|\$([^\n$]+?)\$/g, (_, block, inline) => {
-							math.push(
-								katex.renderToString(block ?? inline, {
-									strict: false,
-									displayMode: !!block,
-									throwOnError: false,
-									output: "mathml"
-								})
-							);
-							return "TEDUMATHPLACEHOLDER" + (math.length - 1) + "END";
-						})
-			)
-			.join("");
-		return Bun.markdown
-			.html(text, { noHtmlBlocks: true, noHtmlSpans: true })
-			.replace(/TEDUMATHPLACEHOLDER(\d+)END/g, (_, i) => math[+i])
-			.replaceAll('src="/notes_images/', 'src="' + new URL("notes_images/", base).href);
+		return renderArticleMarkdown(lines.join("\n")).replaceAll(
+			'src="/notes_images/',
+			'src="' + new URL("notes_images/", base).href
+		);
 	}
 	const html = render(segments[0].lines);
 	const sections = segments.slice(1).map(s => ({ id: s.id, title: s.title, html: render(s.lines) }));

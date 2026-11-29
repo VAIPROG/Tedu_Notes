@@ -23,7 +23,7 @@ export function destinations(note) {
 export function exportsFor(note) {
 	const escape = s =>
 		s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
-	const document =
+	const html =
 		'<!doctype html><html lang="ru"><meta charset="utf-8"><title>' +
 		escape(note.title) +
 		"</title><article><h1>" +
@@ -32,6 +32,9 @@ export function exportsFor(note) {
 		note.html +
 		note.sections.map(s => "<h2>" + escape(s.title) + "</h2>" + s.html).join("") +
 		"</article></html>";
+	const doc = new DOMParser().parseFromString(html, "text/html");
+	doc.querySelectorAll(".katex-html").forEach(element => element.remove());
+	const document = "<!doctype html>" + doc.documentElement.outerHTML;
 	return [
 		["Markdown", "md", "text/markdown", "# " + note.title + "\n\n" + note.markdown],
 		["HTML", "html", "text/html", document],

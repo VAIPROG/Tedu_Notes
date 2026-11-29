@@ -1,22 +1,28 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from "vue";
-import { BookOpen, ChevronRight, List } from "@lucide/vue";
+import { BookOpen, ChevronRight, Download, List, X } from "@lucide/vue";
 import type archive from "./notes.generated.json";
+import { observeDiagrams } from "./diagrams";
 import Comments from "./Comments.vue";
 import ShareMenu from "./ShareMenu.vue";
-import Github from "./GithubIcon.vue";
 
 const props = defineProps<{
 	note: (typeof archive)[number];
 	related: typeof archive;
 	category: string;
-	github: string;
 }>();
 const number = new Intl.NumberFormat(props.note.lang);
 const date = new Intl.DateTimeFormat(props.note.lang, { timeZone: "Europe/Moscow", dateStyle: "long" });
 const article = ref<HTMLElement>();
 const progress = ref(0);
 const contentStats = computed(() => props.note.stats);
+const diagramDialog = ref<HTMLDialogElement>();
+const diagram = ref({ uri: "", number: 0 });
+let stopDiagrams: (() => void) | undefined;
+function openDiagram(svg: string, number: number) {
+	diagram.value = { uri: "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg), number };
+	diagramDialog.value?.showModal();
+}
 function updateProgress() {
 	if (!article.value) return;
 	const rect = article.value.getBoundingClientRect();
@@ -26,13 +32,14 @@ function updateProgress() {
 	);
 }
 onUnmounted(() => {
+	stopDiagrams?.();
 	window.removeEventListener("scroll", updateProgress);
 	window.removeEventListener("resize", updateProgress);
 });
 const emit = defineEmits(["navigate", "tag"]);
 const active = ref("");
 const toc = ref(null);
-onMounted(async () => {
+onMounted(() => {
 	window.addEventListener("scroll", updateProgress, { passive: true });
 	window.addEventListener("resize", updateProgress);
 	updateProgress();
@@ -58,19 +65,7 @@ onMounted(async () => {
 		code.parentElement?.before(button);
 	}
 
-	const diagrams = [...document.querySelectorAll("pre > code.language-mermaid")];
-	if (diagrams.length) {
-		const { default: mermaid } = await import("mermaid");
-		mermaid.initialize({ startOnLoad: false, theme: "dark", securityLevel: "strict" });
-		for (const [index, node] of diagrams.entries()) {
-			try {
-				const { svg } = await mermaid.render("diagram-" + index, node.textContent || "");
-				if (node.isConnected) node.parentElement.outerHTML = svg;
-			} catch {
-				/* Keep the original diagram source. */
-			}
-		}
-	}
+	if (article.value) stopDiagrams = observeDiagrams(article.value, openDiagram);
 	if (toc.value && matchMedia("(max-width: 820px)").matches) toc.value.open = false;
 });
 function jump(id) {
@@ -187,14 +182,7 @@ function jump(id) {
 						</li>
 					</ul>
 				</section>
-				<section class="discussion">
-					<Comments :term="note.route" :lang="note.lang" />
-					<h2 class="section-title">Обсуждение</h2>
-					<p class="meta">Вопросы и дополнения к конспектам собираются на GitHub.</p>
-					<a class="secondary-button" :href="github + '/discussions'"
-						><Github :size="17" /> Открыть обсуждения</a
-					>
-				</section>
+				<Comments :term="note.route" :lang="note.lang" />
 			</article>
 			<aside v-if="note.sections.length" class="toc">
 				<details ref="toc" open>
@@ -213,4 +201,33 @@ function jump(id) {
 			</aside>
 		</div>
 	</main>
+	<Teleport to="body">
+		<dialog
+			ref="diagramDialog"
+			class="share-dialog diagram-dialog"
+			aria-labelledby="diagram-title"
+			@click.self="diagramDialog?.close()">
+			<div class="share-panel">
+				<header class="share-heading">
+					<h2 id="diagram-title">Схема {{ diagram.number }}</h2>
+					<button
+						class="icon-button"
+						type="button"
+						aria-label="Закрыть схему"
+						@click="diagramDialog?.close()">
+						<X :size="20" />
+					</button>
+				</header>
+				<div class="diagram-viewport" tabindex="0" aria-label="Просмотр схемы">
+					<img v-if="diagram.uri" :src="diagram.uri" :alt="'Схема ' + diagram.number" />
+				</div>
+				<a
+					class="secondary-button"
+					:href="diagram.uri"
+					:download="'diagram-' + diagram.number + '.svg'"
+					><Download :size="15" /> Скачать SVG</a
+				>
+			</div>
+		</dialog>
+	</Teleport>
 </template>

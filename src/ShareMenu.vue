@@ -1,83 +1,135 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from "vue";
-import { Copy, Download, Link2, Send, Share2 } from "@lucide/vue";
+import { computed, ref } from "vue";
+import { Check, Copy, Download, Share2, X } from "@lucide/vue";
+import type archive from "./notes.generated.json";
+import { destinations, exportsFor } from "./sharing";
 
-import { destinations, exportsFor } from "./sharing.ts";
-const props = defineProps({ note: { type: Object, required: true } });
-const menu = ref(null);
-const trigger = ref(null);
-const manual = ref(null);
+const props = defineProps<{ note: (typeof archive)[number] }>();
+const dialog = ref<HTMLDialogElement>();
+const address = ref<HTMLInputElement>();
+const trigger = ref<HTMLButtonElement>();
+const showMore = ref(false);
+const opened = ref(false);
+const copied = ref(false);
 const status = ref("");
-const showUrl = ref(false);
 const networks = computed(() => destinations(props.note));
-const files = computed(() => exportsFor(props.note));
+const files = computed(() => (opened.value ? exportsFor(props.note) : []));
 const nativeShare = typeof navigator.share === "function";
+
+function open() {
+	showMore.value = false;
+	copied.value = false;
+	status.value = "";
+	opened.value = true;
+	dialog.value?.showModal();
+}
+function close() {
+	dialog.value?.close();
+}
 async function shareNative() {
 	try {
 		await navigator.share({ title: props.note.title, url: props.note.url });
-	} catch (e) {
-		if (e.name !== "AbortError") status.value = "Выберите сервис из списка";
+	} catch (error) {
+		if (!(error instanceof DOMException && error.name === "AbortError"))
+			status.value = "Выбери сервис из списка";
 	}
 }
 async function copy() {
 	try {
 		await navigator.clipboard.writeText(props.note.url);
+		copied.value = true;
 		status.value = "Ссылка скопирована";
-		showUrl.value = false;
 	} catch {
-		showUrl.value = true;
+		address.value?.focus();
+		address.value?.select();
+		status.value = "Ссылка выделена";
 	}
 }
-function close() {
-	menu.value.open = false;
-	trigger.value.focus();
-}
-function outside(event) {
-	if (menu.value?.open && !menu.value.contains(event.target)) menu.value.open = false;
-}
-onMounted(() => document.addEventListener("pointerdown", outside));
-onUnmounted(() => document.removeEventListener("pointerdown", outside));
 </script>
 
 <template>
-	<details ref="menu" class="share menu-anchor" @keydown.esc.prevent.stop="close">
-		<summary ref="trigger" class="secondary-button"><Share2 :size="16" /> Поделиться</summary>
-		<div class="glass menu-surface share-surface">
-			<button v-if="!note.draft" class="menu-item" type="button" @click="copy">
-				<Copy :size="16" /> Копировать ссылку
-			</button>
-			<div v-if="showUrl" class="field share-url">
-				<Link2 :size="14" /><input
-					ref="manual"
-					aria-label="Ссылка для копирования"
-					:value="note.url"
-					readonly
-					@focus="manual.select()" />
+	<button
+		ref="trigger"
+		class="secondary-button share-trigger"
+		type="button"
+		aria-haspopup="dialog"
+		@click="open">
+		<Share2 :size="16" /> Поделиться
+	</button>
+	<Teleport to="body">
+		<dialog
+			ref="dialog"
+			class="share-dialog"
+			aria-labelledby="share-title"
+			@close="trigger?.focus()"
+			@click.self="close">
+			<div class="share-panel">
+				<header class="share-heading">
+					<div>
+						<h2 id="share-title">Поделиться</h2>
+						<p>{{ note.title }}</p>
+					</div>
+					<button class="icon-button" type="button" aria-label="Закрыть" @click="close">
+						<X :size="20" />
+					</button>
+				</header>
+				<div class="share-link" v-if="!note.draft">
+					<input
+						ref="address"
+						class="label-mono"
+						aria-label="Ссылка на запись"
+						:value="note.url"
+						readonly
+						@focus="address?.select()" />
+					<button class="primary-button" type="button" @click="copy">
+						<Check v-if="copied" :size="16" /><Copy v-else :size="16" />
+						{{ copied ? "Скопировано" : "Копировать ссылку" }}
+					</button>
+				</div>
+				<p v-if="status" class="meta share-feedback" role="status">{{ status }}</p>
+				<section v-if="!note.draft" class="share-group" aria-labelledby="share-services">
+					<h3 id="share-services">Отправить через</h3>
+					<div id="share-destinations" class="share-options">
+						<a
+							v-for="network in networks.slice(0, showMore ? networks.length : 4)"
+							:key="network.name"
+							class="secondary-button"
+							:href="network.href"
+							target="_blank"
+							rel="noopener noreferrer"
+							>{{ network.name }}</a
+						>
+						<button
+							v-if="nativeShare"
+							class="secondary-button"
+							type="button"
+							@click="shareNative">
+							Другие приложения
+						</button>
+					</div>
+					<button
+						type="button"
+						class="secondary-button share-more"
+						:aria-expanded="showMore"
+						aria-controls="share-destinations"
+						@click="showMore = !showMore">
+						{{ showMore ? "Свернуть список" : "Все сервисы" }}
+					</button>
+				</section>
+				<section class="share-group" aria-labelledby="share-downloads">
+					<h3 id="share-downloads">Скачать запись</h3>
+					<div class="share-options">
+						<a
+							v-for="file in files"
+							:key="file.name"
+							class="secondary-button"
+							:href="file.href"
+							:download="file.filename"
+							><Download :size="15" /> {{ file.name }}</a
+						>
+					</div>
+				</section>
 			</div>
-			<button v-if="nativeShare && !note.draft" class="menu-item" @click="shareNative">
-				Системное меню
-			</button>
-			<details v-if="!note.draft">
-				<summary class="menu-item">Социальные сети · {{ networks.length - 1 }} и почта</summary>
-				<a
-					v-for="network in networks"
-					:key="network.name"
-					class="menu-item"
-					:href="network.href"
-					target="_blank"
-					rel="noopener noreferrer"
-					>{{ network.name }}</a
-				>
-			</details>
-			<a
-				v-for="file in files"
-				:key="file.name"
-				class="menu-item"
-				:href="file.href"
-				:download="file.filename"
-				><Download :size="15" /> Скачать {{ file.name }}</a
-			>
-			<p v-if="status" class="meta share-status" role="status">{{ status }}</p>
-		</div>
-	</details>
+		</dialog>
+	</Teleport>
 </template>

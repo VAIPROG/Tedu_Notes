@@ -51,6 +51,13 @@ export function articleCredits(
 }
 
 export function articleStats(html: string, lang: string) {
+	html = new HTMLRewriter()
+		.on(".katex-html", {
+			element(element) {
+				element.remove();
+			}
+		})
+		.transform(html);
 	const text = decodeHTML(
 		html
 			.replace(/<pre><code class="language-mermaid">[\s\S]*?<\/pre>/g, " ")

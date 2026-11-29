@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { collections } from "../src/subscriptions";
+import { renderArticleMarkdown } from "./article-markdown";
 import { articleStats } from "./article-metadata";
 import entries from "../src/notes.generated.json";
 
@@ -33,3 +34,21 @@ assert.deepEqual(articleStats("<p>Раз два &amp; три</p>", "ru"), {
 const reference = entries.find(entry => entry.route === "note/learning_with_vai/rsa-cryptography/");
 assert.deepEqual(reference?.authors, ["Вадим Христенко"]);
 assert.ok(reference?.stats.words && reference.stats.characters > reference.stats.words);
+
+const formulaFixture = renderArticleMarkdown(
+	[
+		"Проверка $a^2$ и \\( x_1 \\).",
+		"\\[x^3\\]",
+		"$$\\frac{a}{b}$$",
+		"```latex\n1+2\n```",
+		"```mmd\ngraph TD\nA-->B\n```",
+		"`$literal$`",
+		"\\$10",
+		"$\\notAKaTeXCommand{x}$"
+	].join("\n\n")
+);
+assert.equal([...formulaFixture.matchAll(/class="katex"/g)].length, 5);
+assert.match(formulaFixture, /language-mermaid/);
+assert.ok(formulaFixture.includes("<code>$literal$</code>"));
+assert.ok(formulaFixture.includes("$10"));
+assert.match(formulaFixture, /class="math-fallback"/);

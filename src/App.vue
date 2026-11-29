@@ -203,6 +203,7 @@ function navigate(event, target) {
 }
 
 function handleShortcut(event) {
+	if (document.querySelector("dialog.share-dialog[open]")) return;
 	if (event.key === "Escape" && mobileMenu.value) mobileMenu.value.open = false;
 	if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
 		event.preventDefault();
@@ -364,7 +365,6 @@ onUnmounted(() => {
 		:note="currentNote"
 		:category="categoryById[currentNote.category].title"
 		:related="relatedNotes"
-		:github="github"
 		@navigate="navigate" />
 	<JournalPage
 		v-else-if="screen === 'blog'"
