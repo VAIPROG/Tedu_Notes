@@ -29,3 +29,5 @@ wrangler.toml
 .idea/
 
 TESTOV_TEST/
+generated/
+src/*.generated.json

@@ -1,84 +1,58 @@
-name: Deploy site to GitHub Pages
-
+name: Publish TEDU Notes
 on:
   push:
-    branches: [ main ]
+    branches: [main, tedu/2026rework]
   workflow_dispatch:
-
 permissions:
   contents: read
-  pages: write
-  id-token: write
-
 concurrency:
-  group: publish-pages-${{ github.ref }}
-  cancel-in-progress: true
-
+  group: tedu-pages
+  cancel-in-progress: false
 jobs:
   build:
-    name: Build site
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v5.0.0
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v5.0.0
+      - uses: actions/checkout@v4
         with:
-          node-version: '20'
-
-      - name: Detect package manager
-        id: detect-pm
-        run: |
-          if [ -f pnpm-lock.yaml ]; then echo "pkg_manager=pnpm" >> $GITHUB_OUTPUT; fi
-          if [ -f package-lock.json ]; then echo "pkg_manager=npm" >> $GITHUB_OUTPUT; fi
-          if [ -f yarn.lock ]; then echo "pkg_manager=yarn" >> $GITHUB_OUTPUT; fi
-
-      - name: Install dependencies
-        run: |
-          echo "Using package manager: ${{ steps.detect-pm.outputs.pkg_manager }}"
-          if [ "${{ steps.detect-pm.outputs.pkg_manager }}" = "pnpm" ]; then npm i -g pnpm@latest; pnpm install --frozen-lockfile; fi
-          if [ "${{ steps.detect-pm.outputs.pkg_manager }}" = "yarn" ]; then corepack enable; corepack prepare yarn@stable --activate; yarn install --frozen-lockfile; fi
-          if [ "${{ steps.detect-pm.outputs.pkg_manager }}" = "npm" ]; then npm ci; fi
-
-      - name: Create .env from secrets
+          path: engine
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - name: Build Vue site
+        working-directory: engine
         env:
-          ENV_FILE: '${{ secrets.ENV_FILE }}'
-          PUBLIC_TIMEZONE: '${{ secrets.PUBLIC_TIMEZONE }}'
-          TOKEN: '${{ secrets.TOKEN }}'
+          PUBLIC_FEED_BASE: ${{ github.ref_name == 'main' && 'https://tedu-notes.ru/' || 'https://tedu-notes.ru/beta/' }}
         run: |
-          # Hardening: restrict file permissions and avoid accidental printing of secret values
-          umask 077
-          # Ensure shell does not accidentally print expanded variables
-          set +x
-          # Prefer a single encoded ENV_FILE secret which can contain literal \n sequences
-          if [ -n "$ENV_FILE" ]; then
-            # Replace literal \n with actual newlines and write to .env without printing secret contents
-            printf "%b" "$ENV_FILE" > .env
-          else
-            # Fallback: write individual secrets into .env if present; use printf to avoid extra expansions
-            if [ -n "$PUBLIC_TIMEZONE" ]; then printf '%s\n' "PUBLIC_TIMEZONE=$PUBLIC_TIMEZONE" >> .env; fi
-            if [ -n "$TOKEN" ]; then printf '%s\n' "TOKEN=$TOKEN" >> .env; fi
-          fi
-          chmod 600 .env
-        shell: bash
-
-      - name: Build site
-        run: |
-          if npm run build --if-present; then exit 0; fi
-          echo "Build script not found or failed. Ensure your project exposes 'build' script."
-
-      - name: Upload Pages artifact
-        id: upload-pages
-        uses: actions/upload-pages-artifact@v4.0.0
+          bun install --frozen-lockfile
+          bun run build
+      - uses: actions/checkout@v4
+        if: github.ref_name != 'main'
         with:
-          path: './dist'
-
+          ref: main
+          path: production
+      - name: Assemble production and beta
+        env:
+          PUBLIC_TIMEZONE: Europe/Moscow
+        run: |
+          if [ "${GITHUB_REF_NAME}" = main ]; then
+            mv engine/dist site
+          else
+            (cd production && bun install && bun run build)
+            mv production/dist site
+            mv engine/dist site/beta
+          fi
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
   deploy:
-    name: Deploy to GitHub Pages
-    runs-on: ubuntu-latest
     needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    permissions:
+      pages: write
+      id-token: write
     steps:
-      - name: Deploy to GitHub Pages
-        id: deploy
-        uses: actions/deploy-pages@v4.0.5
+      - id: deployment
+        uses: actions/deploy-pages@v4
