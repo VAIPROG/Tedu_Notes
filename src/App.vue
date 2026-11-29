@@ -2,6 +2,7 @@
 import { computed, nextTick, onMounted, onUnmounted, ref } from "vue";
 import { Binary, CodeXml, KeyRound, MessageCircle, Menu, Rss, Search, X } from "@lucide/vue";
 import archive from "./notes.generated.json";
+import ActivityCalendar from "./ActivityCalendar.vue";
 import ReaderPage from "./ReaderPage.vue";
 import PrefacePage from "./PrefacePage.vue";
 import AboutPage from "./AboutPage.vue";
@@ -38,6 +39,15 @@ const featured = [
 	return note ? [{ ...note, ...(locale ? {} : selection) }] : [];
 });
 const journal = entries.filter(entry => entry.category === "dev");
+const publishedEntries = [...notes, ...journal].filter(entry => entry.published);
+const archiveTotals = publishedEntries.reduce(
+	(sum, entry) => ({
+		words: sum.words + entry.stats.words,
+		characters: sum.characters + entry.stats.characters
+	}),
+	{ words: 0, characters: 0 }
+);
+const displayNumber = new Intl.NumberFormat("ru-RU");
 const navigation = [
 	{ id: "notes", label: "Конспекты" },
 	{ id: "blog", label: "Дев-блог" },
@@ -49,6 +59,22 @@ const pageStart = ref(null);
 const mobileMenu = ref(null);
 const screen = ref(document.body.dataset.screen || "home");
 const currentNote = computed(() => entries.find(entry => screen.value === "note-" + entry.id));
+const relatedNotes = computed(() => {
+	const note = currentNote.value;
+	if (!note || note.collection !== "note") return [];
+	return notes
+		.filter(item => item.id !== note.id)
+		.map(item => ({
+			item,
+			score:
+				Number(!!note.series && item.series === note.series) * 3 +
+				item.tags.filter(tag => note.tags.includes(tag)).length
+		}))
+		.filter(match => match.score)
+		.sort((a, b) => b.score - a.score)
+		.slice(0, 3)
+		.map(match => match.item);
+});
 const showHome = computed(() => ["home", "notes"].includes(screen.value));
 function isActive(section) {
 	return (
@@ -282,6 +308,7 @@ onUnmounted(() => {
 					</a>
 				</div>
 			</section>
+			<ActivityCalendar :entries="publishedEntries" />
 		</template>
 
 		<section id="notes" class="notes-section wrap" aria-labelledby="notes-title">
@@ -336,7 +363,7 @@ onUnmounted(() => {
 		:key="currentNote.id"
 		:note="currentNote"
 		:category="categoryById[currentNote.category].title"
-		:date="formatDate(currentNote.date)"
+		:related="relatedNotes"
 		:github="github"
 		@navigate="navigate" />
 	<JournalPage
@@ -363,6 +390,10 @@ onUnmounted(() => {
 			<img src="../public/mark.svg" width="30" height="30" alt="" />
 			<span>TEDU<span class="brand-secondary"> Notes</span></span>
 		</a>
+		<p class="meta archive-totals" aria-label="Статистика архива">
+			{{ displayNumber.format(archiveTotals.words) }} слов ·
+			{{ displayNumber.format(archiveTotals.characters) }} символов
+		</p>
 		<div class="footer-links">
 			<a :href="routeFor('subscriptions')"><Rss :size="16" /> Подписка</a>
 			<a :href="github + '/discussions'"><MessageCircle :size="16" /> Обсуждения</a>

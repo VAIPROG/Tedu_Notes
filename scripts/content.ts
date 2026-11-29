@@ -1,5 +1,8 @@
 import { rm } from "node:fs/promises";
 import katex from "katex";
+import { articleCredits, articleStats } from "./article-metadata";
+const archiveDate = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Moscow", dateStyle: "short" });
+const day = (value: string | null) => (value ? archiveDate.format(new Date(value)) : "");
 
 const base = new URL(Bun.env.PUBLIC_FEED_BASE ?? "https://tedu-notes.ru/");
 await rm("generated", { recursive: true, force: true });
@@ -27,8 +30,9 @@ for (const file of new Bun.Glob("src/content/{note,jotting,preface,information}/
 		: published;
 	const description = String(data.description ?? title);
 	const segments = [{ id: "intro", title: "", lines: [] as string[] }];
+	const { authors, body, tags } = articleCredits(markdown, data, lang, collection);
 	let fence = "";
-	for (const line of markdown.split("\n")) {
+	for (const line of body.split("\n")) {
 		const marker = line.match(/^\s{0,3}(`{3,}|~{3,})/);
 		if (marker) {
 			if (!fence) fence = marker[1];
@@ -69,6 +73,13 @@ for (const file of new Bun.Glob("src/content/{note,jotting,preface,information}/
 			.replace(/TEDUMATHPLACEHOLDER(\d+)END/g, (_, i) => math[+i])
 			.replaceAll('src="/notes_images/', 'src="' + new URL("notes_images/", base).href);
 	}
+	const html = render(segments[0].lines);
+	const sections = segments.slice(1).map(s => ({ id: s.id, title: s.title, html: render(s.lines) }));
+	const stats = articleStats(
+		html +
+			sections.map(section => "<h2>" + Bun.escapeHTML(section.title) + "</h2>" + section.html).join(""),
+		lang
+	);
 	entries.push({
 		id,
 		title,
@@ -79,7 +90,10 @@ for (const file of new Bun.Glob("src/content/{note,jotting,preface,information}/
 		description,
 		published,
 		updated,
-		date: (published ?? "").slice(0, 10),
+		date: day(published),
+		updatedDate: day(updated),
+		authors,
+		stats,
 		draft: false,
 		category:
 			collection === "jotting"
@@ -91,11 +105,11 @@ for (const file of new Bun.Glob("src/content/{note,jotting,preface,information}/
 						: slug.includes("rsa")
 							? "crypto"
 							: "algorithms",
-		tags: data.tags ?? [],
+		tags,
 		series: data.series ?? "",
 		markdown,
-		html: render(segments[0].lines),
-		sections: segments.slice(1).map(s => ({ id: s.id, title: s.title, html: render(s.lines) }))
+		html,
+		sections
 	});
 	await Bun.write("generated/markdown/" + route + "index.md", "# " + title + "\n\n" + markdown);
 }

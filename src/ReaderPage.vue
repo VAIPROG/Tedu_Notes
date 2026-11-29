@@ -1,15 +1,63 @@
 <script setup lang="ts">
-import { onMounted, ref } from "vue";
+import { computed, onMounted, onUnmounted, ref } from "vue";
 import { BookOpen, ChevronRight, List } from "@lucide/vue";
+import type archive from "./notes.generated.json";
 import Comments from "./Comments.vue";
 import ShareMenu from "./ShareMenu.vue";
 import Github from "./GithubIcon.vue";
 
-const props = defineProps({ note: Object, category: String, date: String, github: String });
+const props = defineProps<{
+	note: (typeof archive)[number];
+	related: typeof archive;
+	category: string;
+	github: string;
+}>();
+const number = new Intl.NumberFormat(props.note.lang);
+const date = new Intl.DateTimeFormat(props.note.lang, { timeZone: "Europe/Moscow", dateStyle: "long" });
+const article = ref<HTMLElement>();
+const progress = ref(0);
+const contentStats = computed(() => props.note.stats);
+function updateProgress() {
+	if (!article.value) return;
+	const rect = article.value.getBoundingClientRect();
+	progress.value = Math.min(
+		100,
+		Math.max(0, Math.round(((innerHeight - rect.top) / Math.max(rect.height, 1)) * 100))
+	);
+}
+onUnmounted(() => {
+	window.removeEventListener("scroll", updateProgress);
+	window.removeEventListener("resize", updateProgress);
+});
 const emit = defineEmits(["navigate", "tag"]);
 const active = ref("");
 const toc = ref(null);
 onMounted(async () => {
+	window.addEventListener("scroll", updateProgress, { passive: true });
+	window.addEventListener("resize", updateProgress);
+	updateProgress();
+	for (const code of article.value?.querySelectorAll<HTMLElement>("pre > code:not(.language-mermaid)") ??
+		[]) {
+		const button = document.createElement("button");
+		button.type = "button";
+		button.className = "secondary-button code-copy";
+		button.textContent = "Копировать код";
+		button.onclick = async () => {
+			try {
+				await navigator.clipboard.writeText(code.textContent ?? "");
+				button.textContent = "Скопировано";
+			} catch {
+				const selection = window.getSelection();
+				const range = document.createRange();
+				range.selectNodeContents(code);
+				selection?.removeAllRanges();
+				selection?.addRange(range);
+				button.textContent = "Код выделен";
+			}
+		};
+		code.parentElement?.before(button);
+	}
+
 	const diagrams = [...document.querySelectorAll("pre > code.language-mermaid")];
 	if (diagrams.length) {
 		const { default: mermaid } = await import("mermaid");
@@ -68,13 +116,45 @@ function jump(id) {
 			>
 		</nav>
 		<header class="reader-header">
-			<div class="reader-meta meta">
-				<span v-if="note.draft" class="draft-label">Черновик</span>
-				<time class="label-mono" :datetime="note.date">{{ date }}</time>
-				<span>{{ note.draft ? "Концепт TEDU Notes" : "Вадим Христенко" }}</span>
-			</div>
 			<h1 class="page-title">{{ note.title }}</h1>
-			<p class="page-deck">{{ note.description }}</p>
+			<p v-if="note.description !== note.title" class="page-deck">{{ note.description }}</p>
+			<dl class="article-metadata">
+				<div v-if="note.authors.length">
+					<dt>{{ note.authors.length === 1 ? "Автор" : "Авторы" }}</dt>
+					<dd>{{ note.authors.join(", ") }}</dd>
+				</div>
+				<div v-if="note.published">
+					<dt>Опубликовано</dt>
+					<dd>
+						<time :datetime="note.published">{{ date.format(new Date(note.published)) }}</time>
+					</dd>
+				</div>
+				<div v-if="note.updated && note.updated !== note.published">
+					<dt>Обновлено</dt>
+					<dd>
+						<time :datetime="note.updated">{{ date.format(new Date(note.updated)) }}</time>
+					</dd>
+				</div>
+				<div v-if="note.series">
+					<dt>Серия</dt>
+					<dd>{{ note.series }}</dd>
+				</div>
+				<div>
+					<dt>Объём и время</dt>
+					<dd>
+						{{ number.format(contentStats.words) }} слов ·
+						{{ number.format(contentStats.characters) }} символов · ~{{ contentStats.minutes }}
+						мин
+					</dd>
+				</div>
+			</dl>
+			<details class="reader-statistics">
+				<summary>Как считается объём</summary>
+				<p>
+					{{ number.format(contentStats.charactersWithoutSpaces) }} символов без пробелов.
+					Статистика считается по тексту статьи. Время чтения рассчитано по 220 словам в минуту.
+				</p>
+			</details>
 			<div class="actions reader-actions">
 				<ShareMenu :note="note" />
 				<a v-if="!note.draft" class="secondary-button" :href="'markdown/' + note.route + 'index.md'"
@@ -82,20 +162,31 @@ function jump(id) {
 				>
 			</div>
 		</header>
+		<progress class="reader-progress" :value="progress" max="100" aria-label="Прогресс чтения"></progress>
 		<div class="reader-grid">
 			<article class="reader-body">
-				<div class="prose reader-intro" v-html="note.html"></div>
-				<section
-					v-for="section in note.sections"
-					:id="'part-' + section.id"
-					:key="section.id"
-					tabindex="-1">
-					<h2 class="section-title">{{ section.title }}</h2>
-					<div class="prose" v-html="section.html"></div>
-				</section>
+				<div ref="article">
+					<div class="prose reader-intro" v-html="note.html"></div>
+					<section
+						v-for="section in note.sections"
+						:id="'part-' + section.id"
+						:key="section.id"
+						tabindex="-1">
+						<h2 class="section-title">{{ section.title }}</h2>
+						<div class="prose" v-html="section.html"></div>
+					</section>
+				</div>
 				<div class="reader-tags">
 					<button v-for="tag in note.tags" :key="tag" @click="emit('tag', tag)">#{{ tag }}</button>
 				</div>
+				<section v-if="related.length" class="related-notes">
+					<h2 class="section-title">По теме</h2>
+					<ul>
+						<li v-for="entry in related" :key="entry.id">
+							<a class="link-underlined" :href="entry.route">{{ entry.title }}</a>
+						</li>
+					</ul>
+				</section>
 				<section class="discussion">
 					<Comments :term="note.route" :lang="note.lang" />
 					<h2 class="section-title">Обсуждение</h2>

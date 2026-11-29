@@ -12,6 +12,8 @@ const topics = [
 	{ id: "dev", title: "Дев-блог", entries: entries.filter(note => note.category === "dev") }
 ];
 const bodyFromEntries = (items, render) => items.map(render).join("\n");
+const opmlText = (value: string) =>
+	Bun.escapeHTML(value).replace(/[^\x00-\x7F]/gu, char => "&#" + char.codePointAt(0) + ";");
 const xml = value => Bun.escapeHTML(String(value));
 const iso = date => new Date(date).toISOString();
 const utc = date => new Date(iso(date)).toUTCString();
@@ -84,6 +86,7 @@ ${bodyFromEntries(
     <published>${iso(note.published)}</published>
     <updated>${iso(note.updated)}</updated>
     <summary>${xml(note.description)}</summary>
+    ${note.authors.map(name => "<author><name>" + xml(name) + "</name></author>").join("")}
   </entry>`
 )}
 </feed>
@@ -110,7 +113,8 @@ ${bodyFromEntries(
 					content_text: note.description,
 					date_published: iso(note.published),
 					...(note.updated !== note.published && { date_modified: iso(note.updated) }),
-					tags: note.tags
+					tags: note.tags,
+					...(note.authors.length && { authors: note.authors.map(name => ({ name })) })
 				}))
 			},
 			null,
@@ -127,7 +131,7 @@ output(
 <opml version="2.0">
   <head><title>TEDU Notes</title></head>
   <body>
-${bodyFromEntries(topics, topic => `    <outline text="${xml(topic.title)}" title="${xml(topic.title)}" type="rss" xmlUrl="${xml(loc(pathFor(topic, "rss.xml")))}" htmlUrl="${xml(site)}"/>`)}
+${bodyFromEntries(topics, topic => `    <outline text="${opmlText(topic.title)}" title="${opmlText(topic.title)}" type="rss" xmlUrl="${xml(loc(pathFor(topic, "rss.xml")))}" htmlUrl="${xml(site)}"/>`)}
   </body>
 </opml>
 `
@@ -225,10 +229,11 @@ for (const n of entries) {
 		datePublished: iso(n.published),
 		dateModified: iso(n.updated),
 		inLanguage: n.lang,
-		author: { "@type": "Person", name: "Вадим Христенко" },
+		author: n.authors.map(name => ({ "@type": "Person", name })),
+		wordCount: n.stats.words,
 		url: n.url
 	}).replaceAll("<", "\\u003c");
-	const article = `<!doctype html><html lang="${n.lang}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${xml(n.title)} · TEDU Notes</title><meta name="description" content="${xml(n.description)}"><link rel="canonical" href="${xml(n.url)}"><meta property="og:type" content="article"><meta property="og:title" content="${xml(n.title)}"><meta property="og:description" content="${xml(n.description)}"><meta property="og:url" content="${xml(n.url)}"><script type="application/ld+json">${structured}</script><style>body{max-width:67ch;margin:4rem auto;padding:0 1rem;font:18px/1.65 system-ui;background:#000;color:#fff}a{color:inherit}pre{overflow:auto}</style><article><h1>${xml(n.title)}</h1><p>${xml(n.description)}</p>${n.html}${n.sections.map(s => `<h2>${xml(s.title)}</h2>${s.html}`).join("")}<p><a href="${xml(n.url)}">Оригинал</a></p></article></html>`;
+	const article = `<!doctype html><html lang="${n.lang}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${xml(n.title)} · TEDU Notes</title><meta name="description" content="${xml(n.description)}"><link rel="canonical" href="${xml(n.url)}">${n.authors.map(name => `<meta name="author" content="${xml(name)}">`).join("")}<meta property="og:type" content="article"><meta property="og:title" content="${xml(n.title)}"><meta property="og:description" content="${xml(n.description)}"><meta property="og:url" content="${xml(n.url)}"><script type="application/ld+json">${structured}</script><style>body{max-width:67ch;margin:4rem auto;padding:0 1rem;font:18px/1.65 system-ui;background:#000;color:#fff}a{color:inherit}pre{overflow:auto}</style><article><h1>${xml(n.title)}</h1><p>${n.authors.map(xml).join(", ")} · ${n.stats.words} слов · ${n.stats.characters} символов</p><p>${xml(n.description)}</p>${n.html}${n.sections.map(s => `<h2>${xml(s.title)}</h2>${s.html}`).join("")}<p><a href="${xml(n.url)}">Оригинал</a></p></article></html>`;
 	await Bun.write(new URL("generated/" + n.route + "index.html", root), article);
 }
 await Bun.write(
